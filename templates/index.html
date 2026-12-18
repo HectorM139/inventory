@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Inventory</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <h1>Inventory Dashboard</h1>
+    <input id="part_id" type="number" placeholder="Part ID">
+    <input id="name" placeholder="Part name">
+    <input id="color" placeholder="Color">
+    <input id="quantity" type="number" placeholder="Quantity">
+
+    <button onclick="addPart()">Add Part</button>
+    <input id="search" placeholder="Search parts..."
+            oninput="loadParts()">
+
+    <input id="filter" placeholder="Filter by color..."
+            oninput="loadParts()">
+    <select id="sort" onchange="loadParts()">
+        <option value="id">Part ID</option>
+        <option value="name">Name</option>
+        <option value="low">Lowest stock</option>
+        <option value="high">Highest stock</option>
+    </select>
+    <div id="parts"></div>
+
+    <script>
+        async function loadParts() {
+            const response = await fetch("/parts");
+            const parts = await response.json();
+
+            const container = document.getElementById("parts");
+            container.innerHTML = "";
+
+            const search = document.getElementById("search").value.toLowerCase();
+            const color = document.getElementById("filter").value.toLowerCase();
+            const sort = document.getElementById("sort").value;
+
+            if (sort === "name")
+                parts.sort((a, b) => a.name.localeCompare(b.name));
+
+            if (sort === "low")
+                parts.sort((a, b) => a.quantity - b.quantity);
+
+            if (sort === "high")
+                parts.sort((a, b) => b.quantity - a.quantity);
+
+            if (sort === "id")
+                parts.sort((a, b) => a.part_id - b.part_id);
+            parts.filter(part =>
+                part.name.toLowerCase().includes(search) &&
+                part.color.toLowerCase().includes(color)
+            ).forEach(part => {
+                const item = document.createElement("p");
+                item.textContent =
+                    `${part.name} | ${part.color} | Qty: ${part.quantity}`;
+                
+                const plus = document.createElement("button");
+                plus.textContent = "+";
+                plus.onclick = () => adjustStock(part.part_id, 1);
+
+                const minus = document.createElement("button");
+                minus.textContent = "-";
+                minus.onclick = () => adjustStock(part.part_id, -1);
+
+                item.append(plus, minus);
+                const remove = document.createElement("button");
+                remove.textContent = "Delete";
+                remove.onclick = () => deletePart(part.part_id);
+
+                item.appendChild(remove);
+                container.appendChild(item);
+            });
+        }
+
+        loadParts();
+        async function addPart() {
+            const response = await fetch("/parts", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({
+                    part_id: Number(document.getElementById("part_id").value),
+                    name: document.getElementById("name").value,
+                    color: document.getElementById("color").value,
+                    quantity: Number(document.getElementById("quantity").value)
+                })
+            });
+
+            if (response.ok) {
+                location.reload();
+            } else {
+                alert("Unable to add part");
+            }
+        }
+        async function adjustStock(id, amount) {
+            const response = await fetch(`/parts/${id}`, {
+                method: "PATCH",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({amount})
+            });
+
+            if (response.ok) {
+                location.reload();
+            } else {
+                alert("Unable to adjust stock");
+            }
+        }
+        async function deletePart(id) {
+            if (!confirm("Delete this part?")) return;
+
+            const response = await fetch(`/parts/${id}`, {
+                method: "DELETE"
+            });
+
+            if (response.ok) {
+                location.reload();
+            } else {
+                alert("Unable to delete part");
+            }
+        }
+    </script>
+</body>
+</html>

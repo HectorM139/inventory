@@ -13,4 +13,4 @@ WORKDIR /data
 
 EXPOSE 8000
 
-CMD ["gunicorn", "--pythonpath", "/app", "--bind", "0.0.0.0:8000", "api:app"]
+CMD ["gunicorn", "--pythonpath", "/app", "--bind", "0.0.0.0:8000", "secure:app"]

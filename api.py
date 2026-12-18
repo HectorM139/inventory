@@ -3,6 +3,7 @@ from contextlib import contextmanager
 from database import Database
 from inventory import Inventory
 from part import Part
+from orders import PersistentOrderQueue
 
 app = Flask(__name__)
 
@@ -13,8 +14,15 @@ def session(write=False):
         with db.conn:
             if write:
                 db.conn.execute("BEGIN IMMEDIATE")
-
             yield Inventory(db)
+    finally:
+        db.conn.close()
+
+@contextmanager
+def order_session():
+    db = Database()
+    try:
+        yield PersistentOrderQueue(db)
     finally:
         db.conn.close()
 
@@ -30,8 +38,7 @@ def get_parts():
 @app.route("/parts", methods=["POST"])
 def add_part():
     try:
-        data = request.get_json(silent=True)
-        part = Part(**data)
+        part = Part(**request.get_json(silent=True))
 
         with session(write=True) as inventory:
             inventory.add_part(part)
@@ -50,10 +57,7 @@ def update_stock(part_id):
             inventory.adjust_stock(part_id, data["amount"])
             return jsonify(vars(inventory.parts[part_id]))
 
-    except KeyError:
-        return jsonify({"error": "Part or amount missing"}), 400
-
-    except (ValueError, TypeError) as e:
+    except (KeyError, ValueError, TypeError) as e:
         return jsonify({"error": str(e)}), 400
 
 @app.route("/parts/<int:part_id>", methods=["DELETE"])
@@ -90,6 +94,46 @@ def add_walker():
         inventory.db.conn.execute("DELETE FROM history")
 
         return jsonify({"message": "Walker parts added"})
+
+@app.route("/orders", methods=["GET"])
+def get_orders():
+    with order_session() as queue:
+        return jsonify([
+            {
+                "id": row[0],
+                "part_id": row[1],
+                "quantity": row[2],
+                "status": row[3]
+            }
+            for row in queue.get_orders()
+        ])
+
+@app.route("/orders", methods=["POST"])
+def add_order():
+    try:
+        data = request.get_json(silent=True)
+
+        with order_session() as queue:
+            queue.add_order(data["part_id"], data["quantity"])
+
+        return jsonify({"message": "Order added"}), 201
+
+    except (ValueError, KeyError, TypeError) as e:
+        return jsonify({"error": str(e)}), 400
+
+@app.route("/orders/process", methods=["POST"])
+def process_order():
+    try:
+        with order_session() as queue:
+            order_id = queue.process_order()
+
+        if order_id is None:
+            return jsonify({"error": "No pending orders"}), 400
+
+        return jsonify({"completed_order": order_id})
+
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
 
 if __name__ == "__main__":
     app.run(port=5001)

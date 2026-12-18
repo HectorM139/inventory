@@ -1,124 +1,172 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-    <title>Inventory</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>HM Inventory</title>
     <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
     <h1>Inventory Dashboard</h1>
-    <input id="part_id" type="number" placeholder="Part ID">
-    <input id="name" placeholder="Part name">
-    <input id="color" placeholder="Color">
-    <input id="quantity" type="number" placeholder="Quantity">
 
-    <button onclick="addPart()">Add Part</button>
-    <input id="search" placeholder="Search parts..."
-            oninput="loadParts()">
+    <form id="partForm">
+        <input id="part_id" type="number" min="1" placeholder="Part ID" required>
+        <input id="name" placeholder="Part name" required>
+        <input id="color" placeholder="Color" required>
+        <input id="quantity" type="number" min="0" placeholder="Quantity" required>
+        <button type="submit">Add Part</button>
+    </form>
 
-    <input id="filter" placeholder="Filter by color..."
-            oninput="loadParts()">
-    <select id="sort" onchange="loadParts()">
+    <button onclick="change('/walker', 'POST')">Add Walker Kit (Sample)</button>
+    <button onclick="change('/undo', 'POST')">Undo</button>
+
+    <hr>
+
+    <input id="search" placeholder="Search parts..." oninput="renderParts()">
+    <input id="filter" placeholder="Filter by color..." oninput="renderParts()">
+
+    <select id="sort" onchange="renderParts()">
         <option value="id">Part ID</option>
         <option value="name">Name</option>
         <option value="low">Lowest stock</option>
         <option value="high">Highest stock</option>
     </select>
+
     <div id="parts"></div>
 
+    <hr>
+
+    <h2>Customer Orders</h2>
+
+    <form id="orderForm">
+        <input id="orderPart" type="number" min="1" placeholder="Part ID" required>
+        <input id="orderQuantity" type="number" min="1" placeholder="Quantity" required>
+        <button type="submit">Queue Order</button>
+    </form>
+
+    <button onclick="change('/orders/process', 'POST')">
+        Process Next Order
+    </button>
+
+    <div id="orders"></div>
+
     <script>
-        async function loadParts() {
-            const response = await fetch("/parts");
-            const parts = await response.json();
+        let parts = [];
 
-            const container = document.getElementById("parts");
-            container.innerHTML = "";
+        const el = id => document.getElementById(id);
 
-            const search = document.getElementById("search").value.toLowerCase();
-            const color = document.getElementById("filter").value.toLowerCase();
-            const sort = document.getElementById("sort").value;
+        async function api(url, method = "GET", data) {
+            const response = await fetch(url, {
+                method,
+                headers: {"Content-Type": "application/json"},
+                body: data === undefined ? undefined : JSON.stringify(data)
+            });
 
-            if (sort === "name")
-                parts.sort((a, b) => a.name.localeCompare(b.name));
+            const result = await response.json();
 
-            if (sort === "low")
-                parts.sort((a, b) => a.quantity - b.quantity);
+            if (!response.ok)
+                throw new Error(result.error || "Request failed");
 
-            if (sort === "high")
-                parts.sort((a, b) => b.quantity - a.quantity);
+            return result;
+        }
 
-            if (sort === "id")
-                parts.sort((a, b) => a.part_id - b.part_id);
-            parts.filter(part =>
-                part.name.toLowerCase().includes(search) &&
-                part.color.toLowerCase().includes(color)
-            ).forEach(part => {
+        async function change(url, method, data) {
+            try {
+                await api(url, method, data);
+                await load();
+            } catch (error) {
+                alert(error.message);
+            }
+        }
+
+        function button(label, action) {
+            const b = document.createElement("button");
+            b.textContent = label;
+            b.onclick = action;
+            return b;
+        }
+
+        async function load() {
+            try {
+                parts = await api("/parts");
+                renderParts();
+
+                const orders = await api("/orders");
+                el("orders").replaceChildren();
+
+                orders.forEach(order => {
+                    const item = document.createElement("p");
+                    item.textContent =
+                        `Order ${order.id} | Part ${order.part_id} | Qty: ${order.quantity} | ${order.status}`;
+
+                    el("orders").appendChild(item);
+                });
+            } catch (error) {
+                alert(error.message);
+            }
+        }
+
+        function renderParts() {
+            el("parts").replaceChildren();
+
+            const search = el("search").value.toLowerCase();
+            const color = el("filter").value.toLowerCase();
+            const sort = el("sort").value;
+
+            const filtered = parts.filter(p =>
+                p.name.toLowerCase().includes(search) &&
+                p.color.toLowerCase().includes(color)
+            );
+
+            filtered.sort((a, b) => {
+                if (sort === "name") return a.name.localeCompare(b.name);
+                if (sort === "low") return a.quantity - b.quantity;
+                if (sort === "high") return b.quantity - a.quantity;
+                return a.part_id - b.part_id;
+            });
+
+            filtered.forEach(p => {
                 const item = document.createElement("p");
+
                 item.textContent =
-                    `${part.name} | ${part.color} | Qty: ${part.quantity}`;
-                
-                const plus = document.createElement("button");
-                plus.textContent = "+";
-                plus.onclick = () => adjustStock(part.part_id, 1);
+                    `ID: ${p.part_id} | ${p.name} | ${p.color} | Qty: ${p.quantity}`;
 
-                const minus = document.createElement("button");
-                minus.textContent = "-";
-                minus.onclick = () => adjustStock(part.part_id, -1);
+                const url = `/parts/${p.part_id}`;
 
-                item.append(plus, minus);
-                const remove = document.createElement("button");
-                remove.textContent = "Delete";
-                remove.onclick = () => deletePart(part.part_id);
+                item.append(
+                    button("+", () => change(url, "PATCH", {amount: 1})),
+                    button("-", () => change(url, "PATCH", {amount: -1})),
+                    button("Delete", () => {
+                        if (confirm("Delete this part?"))
+                            change(url, "DELETE");
+                    })
+                );
 
-                item.appendChild(remove);
-                container.appendChild(item);
+                el("parts").appendChild(item);
             });
         }
 
-        loadParts();
-        async function addPart() {
-            const response = await fetch("/parts", {
-                method: "POST",
-                headers: {"Content-Type": "application/json"},
-                body: JSON.stringify({
-                    part_id: Number(document.getElementById("part_id").value),
-                    name: document.getElementById("name").value,
-                    color: document.getElementById("color").value,
-                    quantity: Number(document.getElementById("quantity").value)
-                })
+        el("partForm").onsubmit = event => {
+            event.preventDefault();
+
+            change("/parts", "POST", {
+                part_id: Number(el("part_id").value),
+                name: el("name").value,
+                color: el("color").value,
+                quantity: Number(el("quantity").value)
             });
+        };
 
-            if (response.ok) {
-                location.reload();
-            } else {
-                alert("Unable to add part");
-            }
-        }
-        async function adjustStock(id, amount) {
-            const response = await fetch(`/parts/${id}`, {
-                method: "PATCH",
-                headers: {"Content-Type": "application/json"},
-                body: JSON.stringify({amount})
+        el("orderForm").onsubmit = event => {
+            event.preventDefault();
+
+            change("/orders", "POST", {
+                part_id: Number(el("orderPart").value),
+                quantity: Number(el("orderQuantity").value)
             });
+        };
 
-            if (response.ok) {
-                location.reload();
-            } else {
-                alert("Unable to adjust stock");
-            }
-        }
-        async function deletePart(id) {
-            if (!confirm("Delete this part?")) return;
-
-            const response = await fetch(`/parts/${id}`, {
-                method: "DELETE"
-            });
-
-            if (response.ok) {
-                location.reload();
-            } else {
-                alert("Unable to delete part");
-            }
-        }
+        load();
     </script>
 </body>
 </html>

@@ -1,28 +1,137 @@
+* {
+    box-sizing: border-box;
+}
+
 body {
     font-family: Arial, sans-serif;
-    background: #1a1b1d;
-    color: #898d93;
-    max-width: 1100px;
-    margin: 40px auto;
+    background: #0f1117;
+    color: #e5e7eb;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 32px 20px;
+}
+
+header {
+    margin-bottom: 28px;
+}
+
+h1 {
+    font-size: 30px;
+    margin: 0 0 8px;
+}
+
+h2 {
+    font-size: 18px;
+    margin: 0 0 18px;
+}
+
+.muted {
+    color: #94a3b8;
+}
+
+.stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.stat, section {
+    background: #181c25;
+    border: 1px solid #2b3442;
+    border-radius: 12px;
     padding: 20px;
 }
 
+.stat strong {
+    display: block;
+    font-size: 30px;
+    margin-top: 10px;
+}
+
+section {
+    margin-bottom: 20px;
+}
+
+form, .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 16px;
+}
+
 input, select, button {
-    padding: 10px;
-    margin: 5px;
-    border: 1px solid #ddd;
-    border-radius: 6px;
+    font: inherit;
+    padding: 10px 14px;
+    border: 1px solid #374151;
+    border-radius: 7px;
+}
+
+input, select {
+    background: #10141d;
+    color: #e5e7eb;
+    min-width: 0;
+}
+
+input {
+    flex: 1;
 }
 
 button {
     background: #2563eb;
     color: white;
+    border: none;
     cursor: pointer;
 }
 
-#parts p {
-    background: white;
-    padding: 15px;
-    border-radius: 8px;
-    box-shadow: 0 2px 6px #00000010;
+button:hover {
+    background: #1d4ed8;
+}
+
+.secondary {
+    background: #374151;
+}
+
+.danger {
+    background: #991b1b;
+}
+
+.danger:hover {
+    background: #b91c1c;
+}
+
+.table-wrapper {
+    overflow-x: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    white-space: nowrap;
+}
+
+th, td {
+    text-align: left;
+    padding: 14px 10px;
+    border-bottom: 1px solid #2b3442;
+}
+
+th {
+    color: #94a3b8;
+    font-size: 13px;
+}
+
+td button {
+    margin-right: 5px;
+    padding: 7px 12px;
+}
+
+#status {
+    min-height: 24px;
+    color: #4ade80;
+}
+
+.empty {
+    color: #94a3b8;
+    text-align: center;
 }

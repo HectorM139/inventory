@@ -44,6 +44,7 @@
     <div class="toolbar">
         <button onclick="change('/walker', 'POST')">Add Walker Kit</button>
         <button class="secondary" onclick="change('/undo', 'POST')">Undo</button>
+        <button class="danger" onclick="deleteAllParts()">Delete All Parts</button>
     </div>
 </section>
 
@@ -138,6 +139,16 @@
             status(result.message || "Successfully updated");
         } catch (error) {
             status(error.message, true);
+        }
+    }
+
+    function deleteAllParts() {
+        const confirmation = prompt(
+            "Permanently delete all inventory? Type DELETE to confirm."
+        );
+
+        if (confirmation === "DELETE") {
+            change("/parts", "DELETE", {confirm: confirmation});
         }
     }
 

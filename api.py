@@ -71,6 +71,38 @@ def delete_part(part_id):
 
         return jsonify({"message": "Part deleted"})
 
+
+@app.route("/parts", methods=["DELETE"])
+def delete_all_parts():
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict) or data.get("confirm") != "DELETE":
+        return jsonify({"error": "Confirmation required"}), 400
+
+    with session(write=True) as inventory:
+        conn = inventory.db.conn
+
+        orders_exist = conn.execute("""
+            SELECT name FROM sqlite_master
+            WHERE type = 'table' AND name = 'orders'
+        """).fetchone()
+
+        if orders_exist:
+            pending = conn.execute("""
+                SELECT COUNT(*) FROM orders
+                WHERE status = 'pending'
+            """).fetchone()[0]
+
+            if pending:
+                return jsonify({
+                    "error": "Process pending orders before deleting inventory"
+                }), 409
+
+        deleted = conn.execute("DELETE FROM parts").rowcount
+        conn.execute("DELETE FROM history")
+
+        return jsonify({"message": f"Deleted {deleted} parts"})
+
 @app.route("/undo", methods=["POST"])
 def undo():
     with session(write=True) as inventory:

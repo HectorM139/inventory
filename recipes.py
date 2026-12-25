@@ -28,3 +28,39 @@ WALKER = [
     (2027, "Motor", "Unspecified", 1),
     (2028, "Power Supply", "Unspecified", 1)
 ]
+
+HELICOPTER = [
+    (2029, "Flat 2x1", "Unspecified", 6),
+    (2030, "Flat 4x1", "Unspecified", 4),
+    (2017, "Half Bush", "Unspecified", 4),
+    (2016, "Full Bush", "Unspecified", 3),
+    (2015, "Friction Pin", "Unspecified", 36),
+    (2031, "Axle Pin", "Unspecified", 8),
+    (2032, "Axle Brace", "Unspecified", 1),
+    (2033, "Side Axle Connector", "Unspecified", 4),
+    (2034, "Technic Brick 1x2", "Unspecified", 2),
+    (2035, "12-Tooth Gear", "Unspecified", 2),
+    (2018, "Long Friction Pin", "Unspecified", 4),
+    (2036, "Axle Connector", "Unspecified", 1),
+    (2037, "20-Tooth Half Gear", "Unspecified", 1),
+    (2038, "20-Tooth Gear", "Unspecified", 1),
+    (2007, "Technic Brick 1x4", "Unspecified", 4),
+    (2004, "Crank Liftarm", "Unspecified", 6),
+    (2012, "Axle 6L", "Unspecified", 2),
+    (2039, "Technic Brick 1x6", "Unspecified", 4),
+    (2040, "Flat 6x2 with Holes", "Unspecified", 3),
+    (2024, "Beam 1x7", "Unspecified", 2),
+    (2041, "40-Tooth Gear", "Unspecified", 1),
+    (2042, "Technic Brick 1x8", "Unspecified", 2),
+    (2043, "Axle 10L", "Unspecified", 1),
+    (2044, "Curved Beam", "Unspecified", 2),
+    (2014, "Axle 12L", "Unspecified", 1),
+    (2026, "Beam 1x15", "Unspecified", 6),
+    (2045, "Technic Brick 1x16", "Unspecified", 4),
+    (2046, "Wheel Brace", "Unspecified", 4)
+]
+
+PRODUCTS = {
+    "walker": WALKER,
+    "helicopter": HELICOPTER
+}

@@ -1,4 +1,6 @@
 from collections import deque
+from recipes import PRODUCTS
+
 
 class OrderQueue:
     def __init__(self):
@@ -7,7 +9,6 @@ class OrderQueue:
     def add_order(self, part_id, quantity):
         if quantity <= 0:
             raise ValueError("Invalid order quantity")
-
         self.orders.append((part_id, quantity))
 
     def process_order(self, inventory):
@@ -20,25 +21,105 @@ class OrderQueue:
 class PersistentOrderQueue:
     def __init__(self, db):
         self.db = db
+        self.conn = db.conn
+        self.conn.execute("PRAGMA foreign_keys = ON")
 
-        self.db.conn.execute("""
-            CREATE TABLE IF NOT EXISTS orders (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                part_id INTEGER NOT NULL,
-                quantity INTEGER NOT NULL CHECK(quantity > 0),
-                status TEXT NOT NULL DEFAULT 'pending'
+        with self.conn:
+            self.conn.execute("BEGIN IMMEDIATE")
+
+            columns = [
+                row[1] for row in self.conn.execute(
+                    "PRAGMA table_info(orders)"
+                )
+            ]
+
+            legacy = columns and "product" not in columns
+
+            if legacy:
+                self.conn.execute(
+                    "ALTER TABLE orders RENAME TO orders_legacy"
+                )
+
+            self.conn.execute("""
+                CREATE TABLE IF NOT EXISTS orders (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    part_id INTEGER,
+                    product TEXT,
+                    quantity INTEGER NOT NULL CHECK(quantity > 0),
+                    status TEXT NOT NULL DEFAULT 'pending',
+                    CHECK (
+                        (part_id IS NOT NULL AND product IS NULL)
+                        OR
+                        (part_id IS NULL AND product IS NOT NULL)
+                    )
+                )
+            """)
+
+            if legacy:
+                self.conn.execute("""
+                    INSERT INTO orders (id, part_id, quantity, status)
+                    SELECT id, part_id, quantity, status
+                    FROM orders_legacy
+                """)
+                self.conn.execute("DROP TABLE orders_legacy")
+
+            self.conn.execute("""
+                CREATE TABLE IF NOT EXISTS order_items (
+                    order_id INTEGER NOT NULL,
+                    part_id INTEGER NOT NULL,
+                    quantity INTEGER NOT NULL CHECK(quantity > 0),
+                    PRIMARY KEY (order_id, part_id),
+                    FOREIGN KEY (order_id)
+                    REFERENCES orders(id) ON DELETE CASCADE
+                )
+            """)
+
+    def available_stock(self):
+        rows = self.conn.execute("""
+            SELECT
+                p.part_id,
+                p.quantity - COALESCE(r.reserved, 0)
+            FROM parts p
+            LEFT JOIN (
+                SELECT part_id, SUM(quantity) AS reserved
+                FROM (
+                    SELECT part_id, quantity
+                    FROM orders
+                    WHERE status = 'pending'
+                    AND part_id IS NOT NULL
+
+                    UNION ALL
+
+                    SELECT i.part_id, i.quantity
+                    FROM order_items i
+                    JOIN orders o ON o.id = i.order_id
+                    WHERE o.status = 'pending'
+                )
+                GROUP BY part_id
+            ) r ON p.part_id = r.part_id
+        """).fetchall()
+
+        return {part_id: max(0, qty) for part_id, qty in rows}
+
+    def available_products(self):
+        stock = self.available_stock()
+
+        return {
+            product: min(
+                stock.get(part_id, 0) // required
+                for part_id, _, _, required in recipe
             )
-        """)
-        self.db.conn.commit()
+            for product, recipe in PRODUCTS.items()
+        }
 
     def add_order(self, part_id, quantity):
         if type(quantity) is not int or quantity <= 0:
             raise ValueError("Invalid order quantity")
 
-        with self.db.conn:
-            self.db.conn.execute("BEGIN IMMEDIATE")
+        with self.conn:
+            self.conn.execute("BEGIN IMMEDIATE")
 
-            part = self.db.conn.execute(
+            part = self.conn.execute(
                 "SELECT part_id FROM parts WHERE part_id = ?",
                 (part_id,)
             ).fetchone()
@@ -46,44 +127,136 @@ class PersistentOrderQueue:
             if not part:
                 raise ValueError("Part not found")
 
-            self.db.conn.execute(
-                "INSERT INTO orders (part_id, quantity) VALUES (?, ?)",
-                (part_id, quantity)
-            )
+            self.conn.execute("""
+                INSERT INTO orders (part_id, quantity)
+                VALUES (?, ?)
+            """, (part_id, quantity))
+
+    def add_product_order(self, product, quantity):
+        if product not in PRODUCTS:
+            raise ValueError("Unknown product")
+
+        if type(quantity) is not int or quantity <= 0:
+            raise ValueError("Invalid order quantity")
+
+        with self.conn:
+            self.conn.execute("BEGIN IMMEDIATE")
+
+            stock = self.available_stock()
+
+            requirements = [
+                (part_id, required * quantity)
+                for part_id, _, _, required in PRODUCTS[product]
+            ]
+
+            for part_id, required in requirements:
+                if stock.get(part_id, 0) < required:
+                    raise ValueError(
+                        f"Insufficient stock for part {part_id}"
+                    )
+
+            cursor = self.conn.execute("""
+                INSERT INTO orders (product, quantity)
+                VALUES (?, ?)
+            """, (product, quantity))
+
+            order_id = cursor.lastrowid
+
+            self.conn.executemany("""
+                INSERT INTO order_items
+                (order_id, part_id, quantity)
+                VALUES (?, ?, ?)
+            """, [
+                (order_id, part_id, required)
+                for part_id, required in requirements
+            ])
+
+            return order_id
 
     def get_orders(self):
-        return self.db.conn.execute(
-            "SELECT * FROM orders ORDER BY id"
-        ).fetchall()
+        return self.conn.execute("""
+            SELECT id, part_id, quantity, status
+            FROM orders
+            ORDER BY id
+        """).fetchall()
+
+    def get_order_details(self):
+        rows = self.conn.execute("""
+            SELECT id, part_id, product, quantity, status
+            FROM orders
+            ORDER BY id
+        """).fetchall()
+
+        return [
+            {
+                "id": row[0],
+                "part_id": row[1],
+                "product": row[2],
+                "quantity": row[3],
+                "status": row[4]
+            }
+            for row in rows
+        ]
+
+    def cancel_order(self, order_id):
+        with self.conn:
+            cursor = self.conn.execute("""
+                UPDATE orders
+                SET status = 'cancelled'
+                WHERE id = ? AND status = 'pending'
+            """, (order_id,))
+
+            if cursor.rowcount == 0:
+                raise ValueError("Pending order not found")
 
     def process_order(self):
-        with self.db.conn:
-            self.db.conn.execute("BEGIN IMMEDIATE")
+        with self.conn:
+            self.conn.execute("BEGIN IMMEDIATE")
 
-            order = self.db.conn.execute("""
-                SELECT id, part_id, quantity FROM orders
+            order = self.conn.execute("""
+                SELECT id, part_id, product, quantity
+                FROM orders
                 WHERE status = 'pending'
-                ORDER BY id LIMIT 1
+                ORDER BY id
+                LIMIT 1
             """).fetchone()
 
             if not order:
                 return None
 
-            order_id, part_id, quantity = order
+            order_id, part_id, product, quantity = order
 
-            result = self.db.conn.execute("""
-                UPDATE parts SET quantity = quantity - ?
-                WHERE part_id = ? AND quantity >= ?
-            """, (quantity, part_id, quantity))
+            if product:
+                requirements = self.conn.execute("""
+                    SELECT part_id, quantity
+                    FROM order_items
+                    WHERE order_id = ?
+                """, (order_id,)).fetchall()
 
-            if result.rowcount == 0:
-                raise ValueError("Insufficient stock or missing part")
+                if not requirements:
+                    raise ValueError("Order has no items")
+            else:
+                requirements = [(part_id, quantity)]
 
-            self.db.conn.execute(
-                "UPDATE orders SET status = 'completed' WHERE id = ?",
-                (order_id,)
-            )
+            for part_id, required in requirements:
+                result = self.conn.execute("""
+                    UPDATE parts
+                    SET quantity = quantity - ?
+                    WHERE part_id = ?
+                    AND quantity >= ?
+                """, (required, part_id, required))
 
-            self.db.conn.execute("DELETE FROM history")
+                if result.rowcount == 0:
+                    raise ValueError(
+                        f"Insufficient stock for part {part_id}"
+                    )
+
+            self.conn.execute("""
+                UPDATE orders
+                SET status = 'completed'
+                WHERE id = ?
+            """, (order_id,))
+
+            self.conn.execute("DELETE FROM history")
 
             return order_id

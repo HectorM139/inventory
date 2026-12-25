@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>HM Robotics | Shop</title>
+
+    <style>
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #0b1120;
+            color: #f8fafc;
+        }
+
+        header {
+            background: #111827;
+            border-bottom: 1px solid #334155;
+            padding: 25px 5%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        h1, h2, h3 { margin-top: 0; }
+
+        a { color: #e2e8f0; text-decoration: none; }
+
+        main {
+            max-width: 1300px;
+            margin: auto;
+            padding: 40px 5%;
+        }
+
+        .layout {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 28px;
+            align-items: start;
+        }
+
+        .products {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+        }
+
+        .card, .cart {
+            background: #111827;
+            border: 1px solid #334155;
+            border-radius: 14px;
+            padding: 24px;
+        }
+
+        .muted { color: #94a3b8; }
+
+        .available { color: #4ade80; }
+
+        button {
+            background: #2563eb;
+            color: white;
+            border: none;
+            padding: 12px 18px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        button:hover { background: #1d4ed8; }
+
+        button:disabled {
+            opacity: .4;
+            cursor: not-allowed;
+        }
+
+        .secondary { background: #334155; }
+
+        .cart-row {
+            padding: 18px 0;
+            border-bottom: 1px solid #334155;
+        }
+
+        .controls {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-top: 12px;
+        }
+
+        .checkout {
+            width: 100%;
+            margin-top: 20px;
+        }
+
+        #status {
+            margin-top: 18px;
+            line-height: 1.5;
+        }
+
+        @media (max-width: 800px) {
+            .layout, .products {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <a href="https://hmrobotics.co">
+        <strong>HM ROBOTICS</strong>
+    </a>
+
+    <span>Cart (<span id="cartCount">0</span>)</span>
+</header>
+
+<main>
+
+    <h1>Robotics Kits</h1>
+
+    <div class="layout">
+
+        <div id="products" class="products"></div>
+
+        <aside class="cart">
+
+            <h2>Shopping Cart</h2>
+
+            <div id="cartItems"></div>
+
+            <p>Total kits: <strong id="totalKits">0</strong></p>
+
+            <button id="checkoutButton"
+                    class="checkout"
+                    onclick="checkout()"
+                    disabled>
+                Checkout
+            </button>
+
+            <div id="status" role="status"></div>
+
+        </aside>
+
+    </div>
+
+</main>
+
+<script>
+const demoCheckout = '{{ demo_checkout|default(false)|tojson }}' === 'true';
+    let products = [];
+    let cart = {};
+    let busy = false;
+
+    const el = id => document.getElementById(id);
+
+    function make(tag, text, className = "") {
+        const node = document.createElement(tag);
+        node.textContent = text;
+        node.className = className;
+        return node;
+    }
+
+    function status(message, error = false) {
+        el("status").textContent = message;
+        el("status").style.color =
+            error ? "#f87171" : "#4ade80";
+    }
+
+    async function loadProducts() {
+        const response = await fetch("/api/products");
+
+        if (!response.ok)
+            throw new Error("Unable to load products");
+
+        products = await response.json();
+
+        render();
+    }
+
+    function add(productId) {
+        const product = products.find(
+            p => p.id === productId
+        );
+
+        if (!product) return;
+
+        const quantity = cart[productId] || 0;
+
+        if (quantity >= product.available) {
+            status("Maximum available quantity reached", true);
+            return;
+        }
+
+        cart[productId] = quantity + 1;
+
+        render();
+    }
+
+    function remove(productId) {
+        if (!cart[productId]) return;
+
+        cart[productId]--;
+
+        if (cart[productId] <= 0)
+            delete cart[productId];
+
+        render();
+    }
+
+    function renderProducts() {
+        el("products").replaceChildren();
+
+        products.forEach(product => {
+
+            const card = make("article", "", "card");
+
+            const title = make("h2", product.name);
+
+            const pieces = make(
+                "p",
+                `${product.pieces} pieces per kit`,
+                "muted"
+            );
+
+            const availability = make(
+                "p",
+                product.available > 0
+                    ? `${product.available} available`
+                    : "Out of stock",
+                product.available > 0
+                    ? "available"
+                    : "muted"
+            );
+
+            const addButton = make(
+                "button",
+                product.available > 0
+                    ? "Add to Cart"
+                    : "Out of Stock"
+            );
+
+            addButton.disabled =
+                busy ||
+                product.available <= (cart[product.id] || 0);
+
+            addButton.onclick = () => add(product.id);
+
+            card.append(
+                title,
+                pieces,
+                availability,
+                addButton
+            );
+
+            el("products").appendChild(card);
+        });
+    }
+
+    function renderCart() {
+        el("cartItems").replaceChildren();
+
+        let total = 0;
+        let valid = true;
+
+        Object.entries(cart).forEach(([id, quantity]) => {
+
+            const product = products.find(p => p.id === id);
+
+            if (!product) {
+                valid = false;
+                return;
+            }
+
+            if (quantity > product.available)
+                valid = false;
+
+            total += quantity;
+
+            const row = make("div", "", "cart-row");
+
+            const name = make("strong", product.name);
+
+            const controls = make("div", "", "controls");
+
+            const minus = make("button", "-", "secondary");
+            minus.onclick = () => remove(id);
+            minus.disabled = busy;
+
+            const count = make("span", quantity);
+
+            const plus = make("button", "+", "secondary");
+            plus.onclick = () => add(id);
+            plus.disabled =
+                busy || quantity >= product.available;
+
+            controls.append(minus, count, plus);
+            row.append(name, controls);
+
+            el("cartItems").appendChild(row);
+        });
+
+        if (total === 0) {
+            el("cartItems").appendChild(
+                make("p", "Your cart is empty.", "muted")
+            );
+        }
+
+        el("cartCount").textContent = total;
+        el("totalKits").textContent = total;
+
+        el("checkoutButton").textContent =
+            demoCheckout
+                ? "Place Demo Order"
+                : "Checkout — Coming Soon";
+
+        el("checkoutButton").disabled =
+            busy || total === 0 || !valid || !demoCheckout;
+    }
+
+    function render() {
+        renderProducts();
+        renderCart();
+    }
+
+    async function checkout() {
+        if (busy || !demoCheckout) return;
+
+        const items = Object.entries(cart).map(
+            ([product, quantity]) => ({
+                product,
+                quantity
+            })
+        );
+
+        if (!items.length) return;
+
+        busy = true;
+        render();
+
+        try {
+            const response = await fetch("/api/checkout", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({cart: items})
+            });
+
+            const result = await response.json();
+
+            if (!response.ok)
+                throw new Error(result.error || "Checkout failed");
+
+            cart = {};
+
+            status(
+                `Order placed! Order IDs: ${result.order_ids.join(", ")}`
+            );
+
+            await loadProducts();
+
+        } catch (error) {
+            status(error.message, true);
+
+        } finally {
+            busy = false;
+            render();
+        }
+    }
+
+    loadProducts().catch(error =>
+        status(error.message, true)
+    );
+</script>
+
+</body>
+</html>

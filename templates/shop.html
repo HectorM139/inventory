@@ -26,7 +26,10 @@
 
         h1, h2, h3 { margin-top: 0; }
 
-        a { color: #e2e8f0; text-decoration: none; }
+        a {
+            color: #e2e8f0;
+            text-decoration: none;
+        }
 
         main {
             max-width: 1300px;
@@ -57,6 +60,12 @@
         .muted { color: #94a3b8; }
 
         .available { color: #4ade80; }
+
+        .price {
+            font-size: 26px;
+            font-weight: bold;
+            margin: 20px 0;
+        }
 
         button {
             background: #2563eb;
@@ -99,6 +108,13 @@
             line-height: 1.5;
         }
 
+        #testBanner {
+            background: #1e3a5f;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 24px;
+        }
+
         @media (max-width: 800px) {
             .layout, .products {
                 grid-template-columns: 1fr;
@@ -121,6 +137,8 @@
 
     <h1>Robotics Kits</h1>
 
+    <div id="testBanner" hidden></div>
+
     <div class="layout">
 
         <div id="products" class="products"></div>
@@ -133,6 +151,8 @@
 
             <p>Total kits: <strong id="totalKits">0</strong></p>
 
+            <p>Subtotal: <strong id="cartTotal">—</strong></p>
+
             <button id="checkoutButton"
                     class="checkout"
                     onclick="checkout()"
@@ -143,28 +163,70 @@
             <div id="status" role="status"></div>
 
         </aside>
-
     </div>
 
 </main>
 
 <script>
-const demoCheckout = '{{ demo_checkout|default(false)|tojson }}' === 'true';
+    const demoCheckout =
+        '{{ demo_checkout|default(false)|tojson }}' === 'true';
+
+    const paymentCheckout =
+        '{{ payment_checkout|default(false)|tojson }}' === 'true';
+
     let products = [];
     let cart = {};
     let busy = false;
 
     const el = id => document.getElementById(id);
 
+    function currency(cents) {
+        return new Intl.NumberFormat("en-US", {
+            style: "currency",
+            currency: "USD"
+        }).format(cents / 100);
+    }
+
     function make(tag, text, className = "") {
         const node = document.createElement(tag);
+
         node.textContent = text;
         node.className = className;
+
         return node;
+    }
+
+    function saveCart() {
+        try {
+            sessionStorage.setItem(
+                "hm-cart",
+                JSON.stringify(cart)
+            );
+        } catch {}
+    }
+
+    function restoreCart() {
+        try {
+            const stored = JSON.parse(
+                sessionStorage.getItem("hm-cart") || "{}"
+            );
+
+            Object.entries(stored).forEach(([id, qty]) => {
+                if (
+                    ["walker", "helicopter"].includes(id) &&
+                    Number.isInteger(qty) &&
+                    qty > 0 &&
+                    qty <= 100
+                ) {
+                    cart[id] = qty;
+                }
+            });
+        } catch {}
     }
 
     function status(message, error = false) {
         el("status").textContent = message;
+
         el("status").style.color =
             error ? "#f87171" : "#4ade80";
     }
@@ -189,13 +251,14 @@ const demoCheckout = '{{ demo_checkout|default(false)|tojson }}' === 'true';
 
         const quantity = cart[productId] || 0;
 
-        if (quantity >= product.available) {
-            status("Maximum available quantity reached", true);
+        if (quantity >= product.available || quantity >= 100) {
+            status("Maximum quantity reached", true);
             return;
         }
 
         cart[productId] = quantity + 1;
 
+        saveCart();
         render();
     }
 
@@ -207,6 +270,7 @@ const demoCheckout = '{{ demo_checkout|default(false)|tojson }}' === 'true';
         if (cart[productId] <= 0)
             delete cart[productId];
 
+        saveCart();
         render();
     }
 
@@ -223,6 +287,14 @@ const demoCheckout = '{{ demo_checkout|default(false)|tojson }}' === 'true';
                 "p",
                 `${product.pieces} pieces per kit`,
                 "muted"
+            );
+
+            const price = make(
+                "p",
+                product.price_cents === null
+                    ? "Price coming soon"
+                    : currency(product.price_cents),
+                "price"
             );
 
             const availability = make(
@@ -244,13 +316,15 @@ const demoCheckout = '{{ demo_checkout|default(false)|tojson }}' === 'true';
 
             addButton.disabled =
                 busy ||
-                product.available <= (cart[product.id] || 0);
+                (cart[product.id] || 0) >=
+                    Math.min(product.available, 100);
 
             addButton.onclick = () => add(product.id);
 
             card.append(
                 title,
                 pieces,
+                price,
                 availability,
                 addButton
             );
@@ -263,7 +337,9 @@ const demoCheckout = '{{ demo_checkout|default(false)|tojson }}' === 'true';
         el("cartItems").replaceChildren();
 
         let total = 0;
+        let subtotal = 0;
         let valid = true;
+        let priced = true;
 
         Object.entries(cart).forEach(([id, quantity]) => {
 
@@ -278,6 +354,12 @@ const demoCheckout = '{{ demo_checkout|default(false)|tojson }}' === 'true';
                 valid = false;
 
             total += quantity;
+
+            if (product.price_cents === null) {
+                priced = false;
+            } else {
+                subtotal += product.price_cents * quantity;
+            }
 
             const row = make("div", "", "cart-row");
 
@@ -294,10 +376,17 @@ const demoCheckout = '{{ demo_checkout|default(false)|tojson }}' === 'true';
             const plus = make("button", "+", "secondary");
             plus.onclick = () => add(id);
             plus.disabled =
-                busy || quantity >= product.available;
+                busy ||
+                quantity >= Math.min(product.available, 100);
 
             controls.append(minus, count, plus);
             row.append(name, controls);
+
+            if (product.price_cents !== null) {
+                row.append(
+                    make("p", currency(product.price_cents * quantity))
+                );
+            }
 
             el("cartItems").appendChild(row);
         });
@@ -311,13 +400,23 @@ const demoCheckout = '{{ demo_checkout|default(false)|tojson }}' === 'true';
         el("cartCount").textContent = total;
         el("totalKits").textContent = total;
 
+        el("cartTotal").textContent =
+            priced && (demoCheckout || paymentCheckout)
+                ? currency(subtotal)
+                : "—";
+
         el("checkoutButton").textContent =
-            demoCheckout
-                ? "Place Demo Order"
-                : "Checkout — Coming Soon";
+            paymentCheckout
+                ? "Continue to Test Payment"
+                : demoCheckout
+                    ? "Place Demo Order"
+                    : "Checkout — Coming Soon";
 
         el("checkoutButton").disabled =
-            busy || total === 0 || !valid || !demoCheckout;
+            busy ||
+            total === 0 ||
+            !valid ||
+            (!paymentCheckout && !demoCheckout);
     }
 
     function render() {
@@ -326,7 +425,8 @@ const demoCheckout = '{{ demo_checkout|default(false)|tojson }}' === 'true';
     }
 
     async function checkout() {
-        if (busy || !demoCheckout) return;
+        if (busy || (!paymentCheckout && !demoCheckout))
+            return;
 
         const items = Object.entries(cart).map(
             ([product, quantity]) => ({
@@ -354,10 +454,16 @@ const demoCheckout = '{{ demo_checkout|default(false)|tojson }}' === 'true';
             if (!response.ok)
                 throw new Error(result.error || "Checkout failed");
 
+            if (result.checkout_url) {
+                window.location.assign(result.checkout_url);
+                return;
+            }
+
             cart = {};
+            saveCart();
 
             status(
-                `Order placed! Order IDs: ${result.order_ids.join(", ")}`
+                `Demo order placed! Order IDs: ${result.order_ids.join(", ")}`
             );
 
             await loadProducts();
@@ -369,6 +475,32 @@ const demoCheckout = '{{ demo_checkout|default(false)|tojson }}' === 'true';
             busy = false;
             render();
         }
+    }
+
+    restoreCart();
+
+    if (paymentCheckout || demoCheckout) {
+        el("testBanner").hidden = false;
+
+        el("testBanner").textContent = paymentCheckout
+            ? "Stripe sandbox — no real payments"
+            : "Demonstration store — no payment required";
+    }
+
+    const params = new URLSearchParams(window.location.search);
+
+    if (params.get("payment") === "success") {
+        cart = {};
+        saveCart();
+        status("Checkout returned. Awaiting payment confirmation.");
+    }
+
+    if (params.get("payment") === "cancelled") {
+        status("Checkout cancelled.", true);
+    }
+
+    if (params.has("payment")) {
+        history.replaceState(null, "", window.location.pathname);
     }
 
     loadProducts().catch(error =>

@@ -9,6 +9,7 @@ class OrderQueue:
     def add_order(self, part_id, quantity):
         if quantity <= 0:
             raise ValueError("Invalid order quantity")
+
         self.orders.append((part_id, quantity))
 
     def process_order(self, inventory):
@@ -22,6 +23,7 @@ class PersistentOrderQueue:
     def __init__(self, db):
         self.db = db
         self.conn = db.conn
+
         self.conn.execute("PRAGMA foreign_keys = ON")
 
         with self.conn:
@@ -61,6 +63,7 @@ class PersistentOrderQueue:
                     SELECT id, part_id, quantity, status
                     FROM orders_legacy
                 """)
+
                 self.conn.execute("DROP TABLE orders_legacy")
 
             self.conn.execute("""
@@ -74,18 +77,29 @@ class PersistentOrderQueue:
                 )
             """)
 
+    def payment_table_exists(self):
+        return bool(self.conn.execute("""
+            SELECT name FROM sqlite_master
+            WHERE type = 'table'
+            AND name = 'payment_orders'
+        """).fetchone())
+
     def available_stock(self):
         rows = self.conn.execute("""
             SELECT
                 p.part_id,
                 p.quantity - COALESCE(r.reserved, 0)
             FROM parts p
+
             LEFT JOIN (
                 SELECT part_id, SUM(quantity) AS reserved
+
                 FROM (
                     SELECT part_id, quantity
                     FROM orders
-                    WHERE status = 'pending'
+                    WHERE status IN (
+                        'pending', 'awaiting_payment'
+                    )
                     AND part_id IS NOT NULL
 
                     UNION ALL
@@ -93,13 +107,19 @@ class PersistentOrderQueue:
                     SELECT i.part_id, i.quantity
                     FROM order_items i
                     JOIN orders o ON o.id = i.order_id
-                    WHERE o.status = 'pending'
+                    WHERE o.status IN (
+                        'pending', 'awaiting_payment'
+                    )
                 )
+
                 GROUP BY part_id
             ) r ON p.part_id = r.part_id
         """).fetchall()
 
-        return {part_id: max(0, qty) for part_id, qty in rows}
+        return {
+            part_id: max(0, qty)
+            for part_id, qty in rows
+        }
 
     def available_products(self):
         stock = self.available_stock()
@@ -181,11 +201,25 @@ class PersistentOrderQueue:
         """).fetchall()
 
     def get_order_details(self):
-        rows = self.conn.execute("""
-            SELECT id, part_id, product, quantity, status
-            FROM orders
-            ORDER BY id
-        """).fetchall()
+        if self.payment_table_exists():
+            rows = self.conn.execute("""
+                SELECT o.id, o.part_id, o.product,
+                       o.quantity, o.status, p.payment_id
+
+                FROM orders o
+                LEFT JOIN payment_orders p
+                    ON o.id = p.order_id
+
+                ORDER BY o.id
+            """).fetchall()
+
+        else:
+            rows = self.conn.execute("""
+                SELECT id, part_id, product,
+                       quantity, status, NULL
+                FROM orders
+                ORDER BY id
+            """).fetchall()
 
         return [
             {
@@ -193,13 +227,29 @@ class PersistentOrderQueue:
                 "part_id": row[1],
                 "product": row[2],
                 "quantity": row[3],
-                "status": row[4]
+                "status": row[4],
+                "payment_id": row[5]
             }
             for row in rows
         ]
 
     def cancel_order(self, order_id):
         with self.conn:
+            self.conn.execute("BEGIN IMMEDIATE")
+
+            if self.payment_table_exists():
+
+                linked = self.conn.execute("""
+                    SELECT order_id
+                    FROM payment_orders
+                    WHERE order_id = ?
+                """, (order_id,)).fetchone()
+
+                if linked:
+                    raise ValueError(
+                        "Payment-linked orders require payment cancellation"
+                    )
+
             cursor = self.conn.execute("""
                 UPDATE orders
                 SET status = 'cancelled'
@@ -208,6 +258,23 @@ class PersistentOrderQueue:
 
             if cursor.rowcount == 0:
                 raise ValueError("Pending order not found")
+
+    def clear_orders(self):
+        with self.conn:
+            self.conn.execute("BEGIN IMMEDIATE")
+
+            if self.payment_table_exists():
+                cursor = self.conn.execute("""
+                    DELETE FROM orders
+                    WHERE id NOT IN (
+                        SELECT order_id FROM payment_orders
+                    )
+                """)
+
+            else:
+                cursor = self.conn.execute("DELETE FROM orders")
+
+            return cursor.rowcount
 
     def process_order(self):
         with self.conn:
@@ -235,6 +302,7 @@ class PersistentOrderQueue:
 
                 if not requirements:
                     raise ValueError("Order has no items")
+
             else:
                 requirements = [(part_id, quantity)]
 
@@ -260,3 +328,4 @@ class PersistentOrderQueue:
             self.conn.execute("DELETE FROM history")
 
             return order_id
+        

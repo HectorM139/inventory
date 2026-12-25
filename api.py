@@ -1,4 +1,4 @@
-
+import json
 from flask import Flask, jsonify, request, render_template
 from contextlib import contextmanager
 from database import Database
@@ -41,13 +41,15 @@ def part_reserved(conn, part_id):
     return bool(conn.execute("""
         SELECT EXISTS (
             SELECT 1 FROM orders
-            WHERE part_id = ? AND status = 'pending'
+            WHERE part_id = ?
+            AND status IN ('pending', 'awaiting_payment')
 
             UNION ALL
 
             SELECT 1 FROM order_items i
             JOIN orders o ON o.id = i.order_id
-            WHERE i.part_id = ? AND o.status = 'pending'
+            WHERE i.part_id = ?
+            AND o.status IN ('pending', 'awaiting_payment')
         )
     """, (part_id, part_id)).fetchone()[0])
 
@@ -60,21 +62,24 @@ def home():
 @app.route("/parts", methods=["GET"])
 def get_parts():
     with order_session() as queue:
-        available = queue.available_stock()
+        with queue.conn:
+            queue.conn.execute("BEGIN")
 
-        parts = [
-            {
-                "part_id": row[0],
-                "name": row[1],
-                "color": row[2],
-                "quantity": row[3],
-                "available": available.get(row[0], 0),
-                "reserved": row[3] - available.get(row[0], 0)
-            }
-            for row in queue.db.get_parts()
-        ]
+            available = queue.available_stock()
 
-        return jsonify(parts)
+            parts = [
+                {
+                    "part_id": row[0],
+                    "name": row[1],
+                    "color": row[2],
+                    "quantity": row[3],
+                    "available": available.get(row[0], 0),
+                    "reserved": row[3] - available.get(row[0], 0)
+                }
+                for row in queue.db.get_parts()
+            ]
+
+            return jsonify(parts)
 
 
 @app.route("/parts", methods=["POST"])
@@ -109,7 +114,7 @@ def update_stock(part_id):
 
             if amount < 0 and -amount > available:
                 return jsonify({
-                    "error": "Stock is reserved for pending orders"
+                    "error": "Stock is reserved"
                 }), 409
 
             inventory.adjust_stock(part_id, amount)
@@ -131,7 +136,7 @@ def delete_part(part_id):
 
         if part_reserved(conn, part_id):
             return jsonify({
-                "error": "Part is reserved for pending orders"
+                "error": "Part is reserved"
             }), 409
 
         inventory.db.delete_part(part_id, commit=False)
@@ -152,12 +157,12 @@ def delete_all_parts():
 
         pending = conn.execute("""
             SELECT COUNT(*) FROM orders
-            WHERE status = 'pending'
+            WHERE status IN ('pending', 'awaiting_payment')
         """).fetchone()[0]
 
         if pending:
             return jsonify({
-                "error": "Resolve pending orders before deleting inventory"
+                "error": "Resolve active orders before deleting inventory"
             }), 409
 
         deleted = conn.execute("DELETE FROM parts").rowcount
@@ -296,7 +301,7 @@ def process_order():
             order_id = queue.process_order()
 
         if order_id is None:
-            return jsonify({"error": "No pending orders"}), 400
+            return jsonify({"error": "No ready orders"}), 400
 
         return jsonify({
             "message": f"Order #{order_id} completed",
@@ -327,11 +332,42 @@ def clear_orders():
         return jsonify({"error": "Confirmation required"}), 400
 
     with order_session() as queue:
-        with queue.conn:
-            queue.conn.execute("DELETE FROM orders")
+        deleted = queue.clear_orders()
 
-    return jsonify({"message": "All orders cleared"})
+    return jsonify({
+        "message": f"Cleared {deleted} manual orders. Payment orders preserved."
+    })
+
+
+@app.route("/payments", methods=["GET"])
+def get_payments():
+    with order_session() as queue:
+
+        if not queue.payment_table_exists():
+            return jsonify([])
+
+        rows = queue.conn.execute("""
+            SELECT id, stripe_session, amount, status,
+                   customer_details, shipping_details,
+                   created_at
+            FROM payments
+            ORDER BY created_at DESC
+        """).fetchall()
+
+        return jsonify([
+            {
+                "id": row[0],
+                "stripe_session": row[1],
+                "amount": row[2],
+                "status": row[3],
+                "customer": json.loads(row[4] or "{}"),
+                "shipping": json.loads(row[5] or "{}"),
+                "created_at": row[6]
+            }
+            for row in rows
+        ])
 
 
 if __name__ == "__main__":
     app.run(port=5001)
+    

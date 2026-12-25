@@ -11,10 +11,11 @@
 
 <header>
     <h1>HM Inventory</h1>
-    <span class="muted">Inventory & Order Management</span>
+    <span class="muted">Inventory, Orders & Payments</span>
 </header>
 
 <div class="stats">
+
     <div class="stat">
         <span class="muted">Unique Parts</span>
         <strong id="totalParts">0</strong>
@@ -31,9 +32,15 @@
     </div>
 
     <div class="stat">
-        <span class="muted">Pending Orders</span>
+        <span class="muted">Awaiting Payment</span>
+        <strong id="unpaidOrders">0</strong>
+    </div>
+
+    <div class="stat">
+        <span class="muted">Ready Orders</span>
         <strong id="totalOrders">0</strong>
     </div>
+
 </div>
 
 <div id="status" role="status"></div>
@@ -50,11 +57,10 @@
                     <th>Available Kits</th>
                 </tr>
             </thead>
+
             <tbody id="products"></tbody>
         </table>
     </div>
-
-    <p class="muted">Products share the same inventory.</p>
 </section>
 
 <section>
@@ -63,14 +69,19 @@
     <form id="partForm">
         <input id="part_id" type="number" min="1"
                placeholder="Part ID" required>
+
         <input id="name" placeholder="Part name" required>
+
         <input id="color" placeholder="Color" required>
+
         <input id="quantity" type="number" min="0"
                placeholder="Quantity" required>
+
         <button type="submit">Add Part</button>
     </form>
 
     <div class="toolbar">
+
         <input id="kitQuantity" type="number" min="1" value="1">
 
         <button onclick="restock('walker')">
@@ -81,13 +92,15 @@
             Restock Helicopter Parts
         </button>
 
-        <button class="secondary" onclick="change('/undo', 'POST')">
+        <button class="secondary"
+                onclick="change('/undo', 'POST')">
             Undo
         </button>
 
         <button class="danger" onclick="deleteAllParts()">
             Delete All Parts
         </button>
+
     </div>
 </section>
 
@@ -95,6 +108,7 @@
     <h2>Inventory</h2>
 
     <div class="toolbar">
+
         <input id="search" placeholder="Search parts..."
                oninput="renderParts()">
 
@@ -107,6 +121,7 @@
             <option value="low">Lowest available stock</option>
             <option value="high">Highest available stock</option>
         </select>
+
     </div>
 
     <div class="table-wrapper">
@@ -132,6 +147,7 @@
     <h2>Customer Orders</h2>
 
     <form id="orderForm">
+
         <select id="orderProduct" required
                 onchange="updateOrderButton()">
         </select>
@@ -141,18 +157,25 @@
                oninput="updateOrderButton()">
 
         <button id="queueButton" type="submit">
-            Queue Order
+            Queue Manual Order
         </button>
+
     </form>
 
     <div class="toolbar">
+
         <button onclick="change('/orders/process', 'POST')">
             Process Next Order
         </button>
 
         <button class="danger" onclick="clearOrders()">
-            Clear All Orders
+            Clear Manual Orders
         </button>
+
+        <button class="secondary" onclick="refresh()">
+            Refresh
+        </button>
+
     </div>
 
     <div class="table-wrapper">
@@ -162,12 +185,36 @@
                     <th>Order ID</th>
                     <th>Product</th>
                     <th>Quantity</th>
+                    <th>Payment Ref.</th>
                     <th>Status</th>
                     <th>Actions</th>
                 </tr>
             </thead>
 
             <tbody id="orders"></tbody>
+        </table>
+    </div>
+</section>
+
+<section>
+    <h2>Payment History</h2>
+
+    <p class="muted">Stripe sandbox transactions</p>
+
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Payment Ref.</th>
+                    <th>Customer</th>
+                    <th>Shipping Address</th>
+                    <th>Amount</th>
+                    <th>Status</th>
+                    <th>Date</th>
+                </tr>
+            </thead>
+
+            <tbody id="payments"></tbody>
         </table>
     </div>
 </section>
@@ -179,7 +226,15 @@
 
     const el = id => document.getElementById(id);
 
+    function currency(cents) {
+        return new Intl.NumberFormat("en-US", {
+            style: "currency",
+            currency: "USD"
+        }).format(cents / 100);
+    }
+
     async function api(url, method = "GET", data) {
+
         const response = await fetch(url, {
             method,
             headers: {"Content-Type": "application/json"},
@@ -191,18 +246,22 @@
         const result = await response.json().catch(() => ({}));
 
         if (!response.ok)
-            throw new Error(result.error || `Request failed (${response.status})`);
+            throw new Error(
+                result.error || `Request failed (${response.status})`
+            );
 
         return result;
     }
 
     function status(message, error = false) {
         el("status").textContent = message;
+
         el("status").style.color =
             error ? "#f87171" : "#4ade80";
     }
 
     async function change(url, method, data) {
+
         if (busy) return false;
 
         busy = true;
@@ -226,7 +285,17 @@
         }
     }
 
+    async function refresh() {
+        try {
+            await load();
+            status("Dashboard refreshed");
+        } catch (error) {
+            status(error.message, true);
+        }
+    }
+
     function restock(product) {
+
         const quantity = Number(el("kitQuantity").value);
 
         if (!Number.isInteger(quantity) || quantity < 1) {
@@ -238,15 +307,17 @@
     }
 
     function deleteAllParts() {
-        if (prompt("Type DELETE to remove all inventory.") === "DELETE") {
+        if (
+            prompt("Type DELETE to remove all inventory.") === "DELETE"
+        ) {
             change("/parts", "DELETE", {confirm: "DELETE"});
         }
     }
 
     function clearOrders() {
-        if (prompt(
-            "Type CLEAR to delete all orders. Completed stock will not be restored."
-        ) === "CLEAR") {
+        if (
+            prompt("Type CLEAR to remove manual orders.") === "CLEAR"
+        ) {
             change("/orders", "DELETE", {confirm: "CLEAR"});
         }
     }
@@ -258,6 +329,7 @@
     }
 
     function button(label, action, className = "") {
+
         const b = document.createElement("button");
 
         b.textContent = label;
@@ -268,12 +340,16 @@
     }
 
     function cell(value) {
+
         const td = document.createElement("td");
-        td.textContent = value;
+
+        td.textContent = value ?? "—";
+
         return td;
     }
 
     function emptyRow(container, columns, message) {
+
         const row = document.createElement("tr");
         const td = cell(message);
 
@@ -285,6 +361,7 @@
     }
 
     function updateOrderButton() {
+
         const product = products.find(
             p => p.id === el("orderProduct").value
         );
@@ -300,12 +377,18 @@
     }
 
     async function load() {
-        const [partData, productData, orders] =
-            await Promise.all([
-                api("/parts"),
-                api("/products"),
-                api("/orders")
-            ]);
+
+        const [
+            partData,
+            productData,
+            orders,
+            payments
+        ] = await Promise.all([
+            api("/parts"),
+            api("/products"),
+            api("/orders"),
+            api("/payments")
+        ]);
 
         parts = partData;
         products = productData;
@@ -321,12 +404,19 @@
         el("totalOrders").textContent =
             orders.filter(o => o.status === "pending").length;
 
+        el("unpaidOrders").textContent =
+            orders.filter(
+                o => o.status === "awaiting_payment"
+            ).length;
+
         renderProducts();
         renderParts();
         renderOrders(orders);
+        renderPayments(payments);
     }
 
     function renderProducts() {
+
         const selected = el("orderProduct").value;
 
         el("products").replaceChildren();
@@ -347,6 +437,7 @@
             const option = document.createElement("option");
 
             option.value = product.id;
+
             option.textContent =
                 `${product.name} (${product.available} available)`;
 
@@ -361,6 +452,7 @@
     }
 
     function renderParts() {
+
         el("parts").replaceChildren();
 
         const search = el("search").value.toLowerCase();
@@ -376,6 +468,7 @@
         );
 
         filtered.sort((a, b) => {
+
             if (sort === "name")
                 return a.name.localeCompare(b.name);
 
@@ -389,6 +482,7 @@
         });
 
         filtered.forEach(p => {
+
             const row = document.createElement("tr");
             const actions = document.createElement("td");
 
@@ -432,10 +526,26 @@
             emptyRow(el("parts"), 7, "No matching parts");
     }
 
+    function orderStatus(order) {
+
+        if (order.status === "awaiting_payment")
+            return "Awaiting Payment";
+
+        if (order.status === "pending")
+            return order.payment_id ? "Paid — Ready" : "Manual — Ready";
+
+        if (order.status === "completed")
+            return "Completed";
+
+        return order.status;
+    }
+
     function renderOrders(orders) {
+
         el("orders").replaceChildren();
 
         orders.forEach(order => {
+
             const row = document.createElement("tr");
             const actions = document.createElement("td");
 
@@ -447,9 +557,16 @@
                 ? product.name
                 : order.product || `Part #${order.part_id}`;
 
-            if (order.status === "pending") {
+            if (
+                order.status === "pending" &&
+                !order.payment_id
+            ) {
                 actions.appendChild(
-                    button("Cancel", () => cancelOrder(order.id), "danger")
+                    button(
+                        "Cancel",
+                        () => cancelOrder(order.id),
+                        "danger"
+                    )
                 );
             }
 
@@ -457,7 +574,12 @@
                 cell(order.id),
                 cell(name),
                 cell(order.quantity),
-                cell(order.status),
+                cell(
+                    order.payment_id
+                        ? order.payment_id.slice(0, 8)
+                        : "Manual"
+                ),
+                cell(orderStatus(order)),
                 actions
             );
 
@@ -465,10 +587,49 @@
         });
 
         if (!orders.length)
-            emptyRow(el("orders"), 5, "No orders");
+            emptyRow(el("orders"), 6, "No orders");
+    }
+
+    function renderPayments(payments) {
+
+        el("payments").replaceChildren();
+
+        payments.forEach(payment => {
+
+            const row = document.createElement("tr");
+
+            const customer = payment.customer || {};
+            const shipping = payment.shipping || {};
+            const address = shipping.address || {};
+
+            const fullAddress = [
+                shipping.name,
+                address.line1,
+                address.line2,
+                address.city,
+                address.state,
+                address.postal_code,
+                address.country
+            ].filter(Boolean).join(", ");
+
+            row.append(
+                cell(payment.id.slice(0, 8)),
+                cell(customer.email || customer.name),
+                cell(fullAddress || "—"),
+                cell(currency(payment.amount)),
+                cell(payment.status),
+                cell(payment.created_at)
+            );
+
+            el("payments").appendChild(row);
+        });
+
+        if (!payments.length)
+            emptyRow(el("payments"), 6, "No payments");
     }
 
     el("partForm").onsubmit = async event => {
+
         event.preventDefault();
 
         const success = await change("/parts", "POST", {
@@ -482,6 +643,7 @@
     };
 
     el("orderForm").onsubmit = event => {
+
         event.preventDefault();
 
         if (el("queueButton").disabled) return;
@@ -493,6 +655,7 @@
     };
 
     load().catch(error => status(error.message, true));
+
 </script>
 
 </body>

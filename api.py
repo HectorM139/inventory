@@ -1,4 +1,5 @@
 import json
+import os
 from flask import Flask, jsonify, request, render_template
 from contextlib import contextmanager
 from database import Database
@@ -12,7 +13,7 @@ app = Flask(__name__)
 
 @contextmanager
 def session(write=False):
-    db = Database()
+    db = Database(os.getenv("INVENTORY_DB_PATH", "inventory.db"))
 
     try:
         queue = PersistentOrderQueue(db) if write else None
@@ -29,7 +30,7 @@ def session(write=False):
 
 @contextmanager
 def order_session():
-    db = Database()
+    db = Database(os.getenv("INVENTORY_DB_PATH", "inventory.db"))
 
     try:
         yield PersistentOrderQueue(db)

@@ -1,512 +1,77 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>HM Robotics | Shop</title>
-
-    <style>
-        * { box-sizing: border-box; }
-
-        body {
-            margin: 0;
-            font-family: Arial, sans-serif;
-            background: #0b1120;
-            color: #f8fafc;
-        }
-
-        header {
-            background: #111827;
-            border-bottom: 1px solid #334155;
-            padding: 25px 5%;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        h1, h2, h3 { margin-top: 0; }
-
-        a {
-            color: #e2e8f0;
-            text-decoration: none;
-        }
-
-        main {
-            max-width: 1300px;
-            margin: auto;
-            padding: 40px 5%;
-        }
-
-        .layout {
-            display: grid;
-            grid-template-columns: 2fr 1fr;
-            gap: 28px;
-            align-items: start;
-        }
-
-        .products {
-            display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 20px;
-        }
-
-        .card, .cart {
-            background: #111827;
-            border: 1px solid #334155;
-            border-radius: 14px;
-            padding: 24px;
-        }
-
-        .muted { color: #94a3b8; }
-
-        .available { color: #4ade80; }
-
-        .price {
-            font-size: 26px;
-            font-weight: bold;
-            margin: 20px 0;
-        }
-
-        button {
-            background: #2563eb;
-            color: white;
-            border: none;
-            padding: 12px 18px;
-            border-radius: 8px;
-            cursor: pointer;
-            font-size: 14px;
-        }
-
-        button:hover { background: #1d4ed8; }
-
-        button:disabled {
-            opacity: .4;
-            cursor: not-allowed;
-        }
-
-        .secondary { background: #334155; }
-
-        .cart-row {
-            padding: 18px 0;
-            border-bottom: 1px solid #334155;
-        }
-
-        .controls {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            margin-top: 12px;
-        }
-
-        .checkout {
-            width: 100%;
-            margin-top: 20px;
-        }
-
-        #status {
-            margin-top: 18px;
-            line-height: 1.5;
-        }
-
-        #testBanner {
-            background: #1e3a5f;
-            padding: 12px;
-            border-radius: 8px;
-            margin-bottom: 24px;
-        }
-
-        @media (max-width: 800px) {
-            .layout, .products {
-                grid-template-columns: 1fr;
-            }
-        }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build a Bot | HM Robotics</title>
+<style>
+:root{--ink:#162521;--muted:#52645d;--paper:#f6f5ef;--accent:#17694d;--line:#dfdfd4;--white:#fff;--radius:20px}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,-apple-system,sans-serif;color:var(--ink);background:var(--paper)}button,a{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed;opacity:.48}a{color:inherit}header{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line)}.nav{max-width:1160px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 24px}.logo{font-size:19px;font-weight:850;text-decoration:none;letter-spacing:-.8px}.logo span{color:var(--accent)}.links{display:flex;gap:22px;align-items:center}.links a{text-decoration:none;font-weight:650;font-size:14px}.pill{border:0;border-radius:999px;padding:11px 18px;background:var(--ink);color:white;font-weight:700}.banner{text-align:center;background:#e4eee6;color:#244a35;padding:9px 16px;font-size:13px;line-height:1.4}.wrap{max-width:1160px;margin:auto;padding:0 24px}.hero{padding:65px 0 49px;display:grid;grid-template-columns:1fr 320px;gap:35px;align-items:center}.hero h1{font-size:clamp(46px,7vw,86px);letter-spacing:-.075em;line-height:.97;margin:0 0 23px;max-width:760px}.hero p{color:var(--muted);font-size:19px;max-width:570px;margin:0 0 25px}.hero aside{padding:24px;border-top:3px solid var(--accent);background:#e9eee2;border-radius:0 0 var(--radius) var(--radius)}.hero aside strong{display:block;font-size:24px;letter-spacing:-.9px}.hero aside p{font-size:15px;margin:9px 0 0}.primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;border:0;border-radius:12px;padding:13px 20px;background:var(--accent);color:white;font-weight:750}.section-head{display:flex;justify-content:space-between;align-items:end;gap:16px;margin:7px 0 18px}.section-head h2{margin:0;font-size:29px;letter-spacing:-1.1px}.muted{color:var(--muted);font-size:14px}.products{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}.product{background:white;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;min-width:0}.photo{height:260px;position:relative;display:grid;place-items:center;overflow:hidden;background:#e2e8df}.photo.helicopter{background:#eae2cd}.photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.photo .fallback{font-weight:800;font-size:clamp(26px,4vw,48px);color:#3c5d50;letter-spacing:-.06em;text-align:center}.photo .fallback small{display:block;font-size:12px;letter-spacing:.02em;font-weight:500;margin-top:10px}.details{padding:24px}.productline{display:flex;justify-content:space-between;gap:10px;align-items:start}.product h3{font-size:27px;letter-spacing:-.8px;margin:0}.price{font-size:22px;font-weight:800;white-space:nowrap}.description{color:var(--muted);margin:10px 0 18px;min-height:48px}.specs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}.tag{display:inline-block;border:1px solid var(--line);border-radius:999px;font-size:13px;padding:5px 11px}.stock{color:var(--accent);font-weight:700}.stock.no{color:#9b4938}.details button{width:100%}.benefits{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;border-top:1px solid var(--line);padding:35px 0 45px;margin-top:38px}.benefits strong{font-size:16px}.benefits p{margin:7px 0 0;color:var(--muted);font-size:14px}footer{border-top:1px solid var(--line);padding:24px 0;color:var(--muted);font-size:14px}.message{padding:14px 18px;border-radius:12px;border:1px solid #c6dacc;background:#e8f1ea;margin:18px 0}.error{border-color:#e9b6ad;background:#fff1ed;color:#8a3226}.hidden,[hidden]{display:none!important}.overlay{position:fixed;inset:0;z-index:10;background:#14261e80;display:flex;justify-content:flex-end}.drawer{width:min(480px,100%);height:100%;background:white;display:flex;flex-direction:column;box-shadow:-10px 0 50px #0002}.drawer-head{padding:22px 24px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}.drawer h2{margin:0;font-size:23px}.close{border:1px solid var(--line);background:white;border-radius:50%;height:36px;width:36px;font-size:22px;line-height:1} .items{padding:20px 24px;overflow:auto;flex:1}.cart-line{padding:17px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px}.cart-line:first-child{padding-top:0}.cart-line strong{display:block}.qty{display:flex;align-items:center;gap:8px;margin-top:10px}.qty button{background:white;border:1px solid var(--line);border-radius:7px;width:34px;height:34px;font-weight:bold}.qty span{min-width:20px;text-align:center}.linkbutton{border:0;background:none;color:var(--muted);font-size:13px;text-decoration:underline;margin-left:6px}.summary{padding:24px;border-top:1px solid var(--line)}.total{display:flex;justify-content:space-between;font-size:20px;font-weight:800;margin-bottom:12px}.summary button{width:100%}.summary p{margin:10px 0 0}.receipt{padding:26px 0}.receipt h2{font-size:29px;letter-spacing:-.8px;margin:.6em 0 .2em}.checkmark{width:58px;height:58px;display:grid;place-items:center;background:#e2f1e6;color:var(--accent);font-size:30px;border-radius:50%}.receipt ul{padding-left:20px}.receipt .primary{margin-top:10px}.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:8;background:var(--ink);color:white;padding:12px 18px;border-radius:999px;box-shadow:0 8px 20px #0002;font-size:14px;max-width:90vw;text-align:center}
+@media(max-width:700px){.nav,.wrap{padding-left:16px;padding-right:16px}.links>a{display:none}.hero{grid-template-columns:1fr;padding:40px 0 30px;gap:22px}.hero h1{font-size:clamp(46px,12vw,65px)}.hero aside{display:none}.hero p{font-size:17px}.products{grid-template-columns:1fr}.photo{height:230px}.benefits{grid-template-columns:1fr;gap:17px}.description{min-height:0}.section-head{align-items:center}.section-head h2{font-size:25px}}
+</style>
 </head>
-
-<body>
-
-<header>
-    <a href="https://hmrobotics.co">
-        <strong>HM ROBOTICS</strong>
-    </a>
-
-    <span>Cart (<span id="cartCount">0</span>)</span>
-</header>
-
-<main>
-
-    <h1>Robotics Kits</h1>
-
-    <div id="testBanner" hidden></div>
-
-    <div class="layout">
-
-        <div id="products" class="products"></div>
-
-        <aside class="cart">
-
-            <h2>Shopping Cart</h2>
-
-            <div id="cartItems"></div>
-
-            <p>Total kits: <strong id="totalKits">0</strong></p>
-
-            <p>Subtotal: <strong id="cartTotal">—</strong></p>
-
-            <button id="checkoutButton"
-                    class="checkout"
-                    onclick="checkout()"
-                    disabled>
-                Checkout
-            </button>
-
-            <div id="status" role="status"></div>
-
-        </aside>
-    </div>
-
+<body data-demo="{{ 'true' if demo_checkout else 'false' }}" data-payment="{{ 'true' if payment_checkout else 'false' }}">
+<header><nav class="nav" aria-label="Main navigation"><a class="logo" href="https://hmrobotics.co">HM<span>Robotics</span></a><div class="links"><a href="#kits">Robot kits</a><button id="cartOpen" class="pill">Cart (<span id="count">0</span>)</button></div></nav></header>
+<div class="banner" id="modeBanner">Portfolio store · Checkout is simulated; no real charges or shipments.</div>
+<main class="wrap">
+<section class="hero"><div><h1>Build something<br>that moves.</h1><p>Explore hands-on mechanical robot kits and discover how simple components come together to create motion.</p><a class="primary" href="#kits">Explore robot kits <span aria-hidden="true">↓</span></a></div><aside><strong>From parts to motion.</strong><p>Each kit brings together a bill of materials, mechanical design, and the joy of building something yourself.</p></aside></section>
+<section id="kits" aria-labelledby="kits-title"><div class="section-head"><h2 id="kits-title">Choose your build</h2><span class="muted" id="catalogStatus" role="status">Checking stock…</span></div><div id="notice" hidden class="message" role="status"></div><div class="products" id="products"></div></section>
+<div class="benefits"><div><strong>Build with real components</strong><p>Modular pieces and mechanical assemblies.</p></div><div><strong>Stock-aware ordering</strong><p>Availability is calculated from the parts needed for each kit.</p></div><div><strong>Try the purchase flow</strong><p>Explore the entire checkout experience without a real payment.</p></div></div>
 </main>
-
+<footer><div class="wrap">HM Robotics &nbsp; · &nbsp; <a href="https://hmrobotics.co/hm-inventory">About the inventory software</a></div></footer>
+<div class="overlay" id="overlay" hidden><section class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle"><div class="drawer-head"><h2 id="drawerTitle">Your cart</h2><button class="close" id="closeCart" aria-label="Close cart">×</button></div><div class="items" id="items"></div><div class="summary" id="summary"><div class="total"><span>Subtotal</span><span id="subtotal">$0.00</span></div><button class="primary" id="checkout">Continue to checkout</button><p class="muted">Demo prices in USD. No actual purchase or shipment.</p><p class="message error" id="cartError" role="alert" hidden></p></div></section></div>
+<div id="toast" class="toast" role="status" hidden></div>
 <script>
-    const demoCheckout =
-        '{{ demo_checkout|default(false)|tojson }}' === 'true';
-
-    const paymentCheckout =
-        '{{ payment_checkout|default(false)|tojson }}' === 'true';
-
-    let products = [];
-    let cart = {};
-    let busy = false;
-
-    const el = id => document.getElementById(id);
-
-    function currency(cents) {
-        return new Intl.NumberFormat("en-US", {
-            style: "currency",
-            currency: "USD"
-        }).format(cents / 100);
-    }
-
-    function make(tag, text, className = "") {
-        const node = document.createElement(tag);
-
-        node.textContent = text;
-        node.className = className;
-
-        return node;
-    }
-
-    function saveCart() {
-        try {
-            sessionStorage.setItem(
-                "hm-cart",
-                JSON.stringify(cart)
-            );
-        } catch {}
-    }
-
-    function restoreCart() {
-        try {
-            const stored = JSON.parse(
-                sessionStorage.getItem("hm-cart") || "{}"
-            );
-
-            Object.entries(stored).forEach(([id, qty]) => {
-                if (
-                    ["walker", "helicopter"].includes(id) &&
-                    Number.isInteger(qty) &&
-                    qty > 0 &&
-                    qty <= 100
-                ) {
-                    cart[id] = qty;
-                }
-            });
-        } catch {}
-    }
-
-    function status(message, error = false) {
-        el("status").textContent = message;
-
-        el("status").style.color =
-            error ? "#f87171" : "#4ade80";
-    }
-
-    async function loadProducts() {
-        const response = await fetch("/api/products");
-
-        if (!response.ok)
-            throw new Error("Unable to load products");
-
-        products = await response.json();
-
-        render();
-    }
-
-    function add(productId) {
-        const product = products.find(
-            p => p.id === productId
-        );
-
-        if (!product) return;
-
-        const quantity = cart[productId] || 0;
-
-        if (quantity >= product.available || quantity >= 100) {
-            status("Maximum quantity reached", true);
-            return;
-        }
-
-        cart[productId] = quantity + 1;
-
-        saveCart();
-        render();
-    }
-
-    function remove(productId) {
-        if (!cart[productId]) return;
-
-        cart[productId]--;
-
-        if (cart[productId] <= 0)
-            delete cart[productId];
-
-        saveCart();
-        render();
-    }
-
-    function renderProducts() {
-        el("products").replaceChildren();
-
-        products.forEach(product => {
-
-            const card = make("article", "", "card");
-
-            const title = make("h2", product.name);
-
-            const pieces = make(
-                "p",
-                `${product.pieces} pieces per kit`,
-                "muted"
-            );
-
-            const price = make(
-                "p",
-                product.price_cents === null
-                    ? "Price coming soon"
-                    : currency(product.price_cents),
-                "price"
-            );
-
-            const availability = make(
-                "p",
-                product.available > 0
-                    ? `${product.available} available`
-                    : "Out of stock",
-                product.available > 0
-                    ? "available"
-                    : "muted"
-            );
-
-            const addButton = make(
-                "button",
-                product.available > 0
-                    ? "Add to Cart"
-                    : "Out of Stock"
-            );
-
-            addButton.disabled =
-                busy ||
-                (cart[product.id] || 0) >=
-                    Math.min(product.available, 100);
-
-            addButton.onclick = () => add(product.id);
-
-            card.append(
-                title,
-                pieces,
-                price,
-                availability,
-                addButton
-            );
-
-            el("products").appendChild(card);
-        });
-    }
-
-    function renderCart() {
-        el("cartItems").replaceChildren();
-
-        let total = 0;
-        let subtotal = 0;
-        let valid = true;
-        let priced = true;
-
-        Object.entries(cart).forEach(([id, quantity]) => {
-
-            const product = products.find(p => p.id === id);
-
-            if (!product) {
-                valid = false;
-                return;
-            }
-
-            if (quantity > product.available)
-                valid = false;
-
-            total += quantity;
-
-            if (product.price_cents === null) {
-                priced = false;
-            } else {
-                subtotal += product.price_cents * quantity;
-            }
-
-            const row = make("div", "", "cart-row");
-
-            const name = make("strong", product.name);
-
-            const controls = make("div", "", "controls");
-
-            const minus = make("button", "-", "secondary");
-            minus.onclick = () => remove(id);
-            minus.disabled = busy;
-
-            const count = make("span", quantity);
-
-            const plus = make("button", "+", "secondary");
-            plus.onclick = () => add(id);
-            plus.disabled =
-                busy ||
-                quantity >= Math.min(product.available, 100);
-
-            controls.append(minus, count, plus);
-            row.append(name, controls);
-
-            if (product.price_cents !== null) {
-                row.append(
-                    make("p", currency(product.price_cents * quantity))
-                );
-            }
-
-            el("cartItems").appendChild(row);
-        });
-
-        if (total === 0) {
-            el("cartItems").appendChild(
-                make("p", "Your cart is empty.", "muted")
-            );
-        }
-
-        el("cartCount").textContent = total;
-        el("totalKits").textContent = total;
-
-        el("cartTotal").textContent =
-            priced && (demoCheckout || paymentCheckout)
-                ? currency(subtotal)
-                : "—";
-
-        el("checkoutButton").textContent =
-            paymentCheckout
-                ? "Continue to Test Payment"
-                : demoCheckout
-                    ? "Place Demo Order"
-                    : "Checkout — Coming Soon";
-
-        el("checkoutButton").disabled =
-            busy ||
-            total === 0 ||
-            !valid ||
-            (!paymentCheckout && !demoCheckout);
-    }
-
-    function render() {
-        renderProducts();
-        renderCart();
-    }
-
-    async function checkout() {
-        if (busy || (!paymentCheckout && !demoCheckout))
-            return;
-
-        const items = Object.entries(cart).map(
-            ([product, quantity]) => ({
-                product,
-                quantity
-            })
-        );
-
-        if (!items.length) return;
-
-        busy = true;
-        render();
-
-        try {
-            const response = await fetch("/api/checkout", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({cart: items})
-            });
-
-            const result = await response.json();
-
-            if (!response.ok)
-                throw new Error(result.error || "Checkout failed");
-
-            if (result.checkout_url) {
-                window.location.assign(result.checkout_url);
-                return;
-            }
-
-            cart = {};
-            saveCart();
-
-            status(
-                `Demo order placed! Order IDs: ${result.order_ids.join(", ")}`
-            );
-
-            await loadProducts();
-
-        } catch (error) {
-            status(error.message, true);
-
-        } finally {
-            busy = false;
-            render();
-        }
-    }
-
-    restoreCart();
-
-    if (paymentCheckout || demoCheckout) {
-        el("testBanner").hidden = false;
-
-        el("testBanner").textContent = paymentCheckout
-            ? "Stripe sandbox — no real payments"
-            : "Demonstration store — no payment required";
-    }
-
-    const params = new URLSearchParams(window.location.search);
-
-    if (params.get("payment") === "success") {
-        cart = {};
-        saveCart();
-        status("Checkout returned. Awaiting payment confirmation.");
-    }
-
-    if (params.get("payment") === "cancelled") {
-        status("Checkout cancelled.", true);
-    }
-
-    if (params.has("payment")) {
-        history.replaceState(null, "", window.location.pathname);
-    }
-
-    loadProducts().catch(error =>
-        status(error.message, true)
-    );
+const $=id=>document.getElementById(id);
+const mode={demo:document.body.dataset.demo==='true', payment:document.body.dataset.payment==='true'};
+const enabled=mode.demo||mode.payment;
+const info={walker:{description:'Explore gear reduction and walking mechanisms with this mechanical construction kit.',image:'/static/walker.jpg'},helicopter:{description:'Build a helicopter-inspired model and explore rotating mechanical assemblies.',image:'/static/helicopter.jpg'}};
+const money=c=>Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(c/100);
+const escapeHTML=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let products=[],cart=new Map(),busy=false,stage='cart',toastTimer,previousFocus=null;
+function flash(text){$('toast').textContent=text;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,2500)}
+function notice(text,error=false){$('notice').textContent=text;$('notice').classList.toggle('error',error);$('notice').hidden=!text}
+function setError(text){$('cartError').textContent=text;$('cartError').hidden=!text}
+function find(id){return products.find(p=>p.id===id)}
+function total(){return [...cart].reduce((s,[id,q])=>s+(find(id)?.price_cents??0)*q,0)}
+function renderProducts(){
+ $('products').innerHTML=products.map(p=>{
+ const meta=info[p.id]||{description:'Modular robot construction kit.',image:''};
+ const stocked=p.available>0; const price=p.price_cents===null?'Coming soon':money(p.price_cents);
+ return '<article class="product"><div class="photo '+escapeHTML(p.id)+'"><div class="fallback">'+escapeHTML(p.name)+'<small>Product photo coming soon</small></div>'+(meta.image?'<img src="'+meta.image+'" alt="'+escapeHTML(p.name)+' robot kit" onerror="this.remove()">':'')+'</div><div class="details"><div class="productline"><h3>'+escapeHTML(p.name)+'</h3><div class="price">'+price+'</div></div><p class="description">'+escapeHTML(meta.description)+'</p><div class="specs"><span class="tag">'+p.pieces+' pieces</span><span class="tag stock '+(stocked?'':'no')+'">'+(stocked?p.available+' kits available':'Out of stock')+'</span></div><button class="primary add" data-id="'+escapeHTML(p.id)+'" '+(!enabled||!stocked||p.price_cents===null||(cart.get(p.id)||0)>=p.available?'disabled':'')+'>'+(!stocked?'Out of stock':!enabled||p.price_cents===null?'Checkout unavailable':'Add to cart')+'</button></div></article>';
+ }).join('');
+}
+function renderCart(){
+ $('count').textContent=[...cart.values()].reduce((a,b)=>a+b,0);
+ $('subtotal').textContent=money(total());
+ $('checkout').disabled=busy||!enabled||cart.size===0||[...cart].some(([id,q])=>!find(id)||find(id).price_cents===null||q>find(id).available);
+ $('checkout').textContent=busy?'Processing…':stage==='review'?(mode.payment?'Continue to Stripe test checkout':'Place demo order'):'Continue to checkout';
+ $('drawerTitle').textContent=stage==='review'?'Review your order':'Your cart';
+ $('summary').hidden=false;
+ if(!cart.size){$('items').innerHTML='<p class="muted">Your cart is empty. Choose a robot kit to get started.</p>';return}
+ const lines=[...cart].map(([id,q])=>{const p=find(id);if(!p)return '';return '<div class="cart-line"><div><strong>'+escapeHTML(p.name)+'</strong><span class="muted">'+p.pieces+' pieces per kit</span>'+(stage==='cart'?'<div class="qty"><button data-action="minus" data-id="'+escapeHTML(id)+'" aria-label="Decrease '+escapeHTML(p.name)+' quantity" '+(busy?'disabled':'')+'>−</button><span>'+q+'</span><button data-action="plus" data-id="'+escapeHTML(id)+'" aria-label="Increase '+escapeHTML(p.name)+' quantity" '+(busy||q>=Math.min(p.available,100)?'disabled':'')+'>+</button><button class="linkbutton" data-action="remove" data-id="'+escapeHTML(id)+'" '+(busy?'disabled':'')+'>Remove</button></div>':'<div class="muted">Quantity: '+q+'</div>')+'</div><strong>'+money((p.price_cents??0)*q)+'</strong></div>'}).join('');
+ $('items').innerHTML=lines+(stage==='review'?'<div class="message"><strong>Test checkout</strong><p class="muted">'+(mode.payment?'Stripe will open a hosted payment form in test mode. Use test information, never a real card.':'This demo will place a test order into the demo inventory system. No payment or shipping details are collected.')+'</p></div><button class="linkbutton" id="editCart" '+(busy?'disabled':'')+'>← Edit cart</button>':'');
+ if($('editCart'))$('editCart').onclick=()=>{stage='cart';setError('');renderCart()};
+}
+function update(id,q){const p=find(id);if(!p||busy)return;if(q<=0)cart.delete(id);else if(q<=Math.min(p.available,100))cart.set(id,q);else{flash('Only '+p.available+' available');return}stage='cart';setError('');renderProducts();renderCart()}
+function openCart(){previousFocus=document.activeElement;$('overlay').hidden=false;document.body.style.overflow='hidden';stage='cart';renderCart();$('closeCart').focus()}
+function closeCart(){if(busy)return;$('overlay').hidden=true;document.body.style.overflow='';if(previousFocus)previousFocus.focus()}
+$('cartOpen').onclick=openCart;$('closeCart').onclick=closeCart;
+$('overlay').onclick=e=>{if(e.target===$('overlay'))closeCart()};
+document.addEventListener('keydown',e=>{if($('overlay').hidden)return;if(e.key==='Escape')closeCart();if(e.key==='Tab'){const f=[...$('overlay').querySelectorAll('button:not(:disabled),a[href]')].filter(el=>el.offsetParent!==null);if(!f.length)return;const first=f[0],last=f[f.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}});
+$('products').onclick=e=>{const b=e.target.closest('.add');if(!b||b.disabled)return;update(b.dataset.id,(cart.get(b.dataset.id)||0)+1);flash(find(b.dataset.id).name+' added to cart')};
+$('items').onclick=e=>{const b=e.target.closest('button[data-action]');if(!b)return;const q=cart.get(b.dataset.id)||0;update(b.dataset.id,b.dataset.action==='remove'?0:b.dataset.action==='plus'?q+1:q-1)};
+async function loadProducts(){try{const r=await fetch('/api/products',{cache:'no-store'});if(!r.ok)throw Error();products=await r.json();if(!Array.isArray(products))throw Error();for(const [id,q] of cart){const p=find(id);if(!p||!p.available)cart.delete(id);else if(q>p.available)cart.set(id,p.available)}$('catalogStatus').textContent=products.length+' kits';renderProducts();renderCart();return true}catch{$('catalogStatus').textContent='Unable to load';notice('Could not load the catalog. Please refresh.',true);return false}}
+$('checkout').onclick=async()=>{if(busy||!cart.size)return;if(stage==='cart'){stage='review';renderCart();return}
+ busy=true;setError('');renderCart();const purchase=[...cart].map(([product,quantity])=>({product,quantity}));const amount=total();
+ try{const r=await fetch('/api/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cart:purchase})});const data=await r.json();if(!r.ok)throw Error(data.error||'Checkout failed.');if(data.checkout_url&&mode.payment){location.assign(data.checkout_url);return}if(!Array.isArray(data.order_ids))throw Error('Order response was incomplete. Check the inventory before retrying.');cart.clear();busy=false;await loadProducts();$('drawerTitle').textContent='Order confirmation';$('summary').hidden=true;$('items').innerHTML='<div class="receipt"><div class="checkmark">✓</div><h2>Demo order placed!</h2><p>Your test order was accepted by the inventory system.</p><ul>'+purchase.map(p=>'<li>'+escapeHTML(find(p.product)?.name||p.product)+' × '+p.quantity+'</li>').join('')+'</ul><p><strong>Demo subtotal: '+money(amount)+'</strong></p><p>Order reference: '+data.order_ids.map(escapeHTML).join(', ')+'</p><p class="muted">No real payment was collected and nothing will ship.</p><button class="primary" id="continueShopping">Continue shopping</button></div>';$('continueShopping').onclick=closeCart;return}
+ catch(err){busy=false;renderCart();setError(err.message+' If a request timed out, verify the order before retrying.')}
+};
+const payment=new URLSearchParams(location.search).get('payment');
+if(payment==='success'&&mode.payment)notice('Returned from Stripe test checkout. Payment and order status are verified independently by the server webhook.');
+if(payment==='cancelled'&&mode.payment)notice('Test checkout was cancelled. No completed payment has been confirmed.');
+if(!enabled)$('modeBanner').textContent='Portfolio catalog · Checkout is currently unavailable.';
+loadProducts();
 </script>
-
 </body>
 </html>
